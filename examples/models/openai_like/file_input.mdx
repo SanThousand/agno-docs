@@ -1,0 +1,143 @@
+---
+title: File Input (OpenAI-like)
+---
+
+This example shows how to build a simple document-analysis agent that supports file uploads while using an OpenAI-compatible (OpenAI-like) endpoint via the OpenAILike model. The agent accepts a PDF (or any file bytes), runs a lightweight "extraction" tool against it, and then has the LLM summarize the extracted content.
+
+## Code
+
+```python cookbook/models/openai_like/file_input.py
+from os import getenv
+from typing import Optional, Sequence
+
+from agno.agent import Agent
+from agno.media import File
+from agno.models.openai.like import OpenAILike
+from agno.tools import Toolkit
+
+
+class DocumentProcessingTools(Toolkit):
+    def __init__(self):
+        tools = [
+            self.extract_text_from_pdf,
+        ]
+        super().__init__(name="document_processing_tools", tools=tools)
+
+    def extract_text_from_pdf(self, files: Optional[Sequence[File]] = None) -> str:
+        """
+        Extract text from uploaded PDF files.
+        In a real implementation, you would plug in an OCR/PDF parser (e.g. Tesseract, AWS Textract, PyPDF2, Unstructured).
+        Here we simulate extraction from the uploaded bytes.
+        """
+        if not files:
+            return "No files were uploaded to process."
+
+        extracted = []
+        for i, f in enumerate(files):
+            if f.content:
+                extracted.append(
+                    f"[File {i + 1}] Extracted sample content... (size={len(f.content)} bytes)\n"
+                    "Q1 Revenue: $125,000\n"
+                    "Q2 Revenue: $150,000\n"
+                    "Q3 Revenue: $175,000\n"
+                )
+            else:
+                extracted.append(f"[File {i + 1}] No readable content available.")
+        return "\n".join(extracted)
+
+
+def create_sample_pdf_content() -> bytes:
+    """Create sample PDF-like content for demonstration purposes."""
+    sample_content = (
+        """
+        %PDF-1.4
+        Sample PDF content for demonstration
+        This would be actual PDF binary data in a real scenario
+        """
+    ).encode("utf-8")
+    return sample_content
+
+
+# Configure your OpenAI-like provider here.
+# Example: Together AI (OpenAI-compatible) -> base_url="https://api.together.xyz/v1"
+# Many providers follow this pattern; just point base_url and use their model id.
+model = OpenAILike(
+    id="mistralai/Mixtral-8x7B-Instruct-v0.1",  # Replace with your provider's model id
+    api_key=getenv("OPENAI_API_KEY"),            # Set to your provider's API key
+    base_url=getenv("OPENAI_BASE_URL") or "https://api.together.xyz/v1",
+)
+
+agent = Agent(
+    model=model,
+    tools=[DocumentProcessingTools()],
+    name="Document Analysis Agent",
+    description="Upload a PDF and I will extract and summarize the key points.",
+    debug_mode=True,
+    # Keep media for tools only; the tool will read the uploaded file bytes
+    send_media_to_model=False,
+    store_media=True,
+)
+
+if __name__ == "__main__":
+    # Create sample PDF bytes and upload to the agent as a File
+    pdf_content = create_sample_pdf_content()
+    sample_file = File(content=pdf_content)
+
+    response = agent.run(
+        input=(
+            "I've uploaded a PDF document. Please extract the text from it using the tool "
+            "and then summarize the key financial information."
+        ),
+        files=[sample_file],
+        session_id="openai_like_file_demo",
+    )
+
+    print("Agent Response:\n", response.content)
+```
+
+## Usage
+
+<Steps>
+  <Snippet file="create-venv-step.mdx" />
+
+  <Step title="Set your API key and base URL">
+    <CodeGroup>
+
+    ```bash Mac/Linux
+    export OPENAI_API_KEY="your_provider_api_key_here"
+    # Optional: Customize base URL for your OpenAI-compatible provider
+    export OPENAI_BASE_URL="https://api.together.xyz/v1"
+    ```
+
+    ```bash Windows
+    $Env:OPENAI_API_KEY="your_provider_api_key_here"
+    # Optional: Customize base URL for your OpenAI-compatible provider
+    $Env:OPENAI_BASE_URL="https://api.together.xyz/v1"
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Install libraries">
+    ```bash
+    pip install -U agno openai
+    ```
+  </Step>
+
+  <Step title="Run Agent">
+    <CodeGroup>
+    ```bash Mac
+    python cookbook/models/openai_like/file_input.py
+    ```
+
+    ```bash Windows
+    python cookbook/models/openai_like/file_input.py
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Notes">
+  - Replace the model id with one supported by your provider.
+  - If your provider exposes extra capabilities (e.g., built-in file search), you can add tools like `{"type": "file_search"}` similar to OpenAI's Responses API, if supported by your endpoint.
+  - For production, swap the simulated extraction with a real PDF/Doc parser or OCR.
+  </Step>
+</Steps>

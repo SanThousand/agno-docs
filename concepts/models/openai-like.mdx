@@ -40,3 +40,7 @@ agent.print_response("Share a 2 sentence horror story.")
 | `base_url`   | `Optional[str]`    | `None`                         | The base URL for the API service                                      |
 
 `OpenAILike` extends the OpenAI-compatible interface and supports all parameters from [OpenAIChat](/concepts/models/openai). Simply change the `base_url` and `api_key` to point to your preferred OpenAI-compatible service.
+
+## File uploads and document analysis
+
+To build an AI that accepts file uploads (PDFs, docs) using an OpenAI-compatible endpoint, see the example: [File Input (OpenAI-like)](/examples/models/openai_like/file_input).
